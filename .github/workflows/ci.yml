@@ -1,0 +1,63 @@
+name: CI
+
+# Run on every push to main, and on every pull request
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+env:
+  MLFLOW_DISABLE_TELEMETRY: "true"
+  GIT_PYTHON_REFRESH: quiet
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]" ruff
+
+      - name: Lint
+        run: ruff check src tests
+
+      # Includes the quality gate: fails if ROC-AUC < 0.70
+      - name: Test (trains a model, then tests it)
+        run: pytest -q
+
+      # Hand the trained model to the next job
+      - uses: actions/upload-artifact@v4
+        with:
+          name: churn-model
+          path: models/
+
+  docker:
+    needs: test # only runs if tests passed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: churn-model
+          path: models/
+
+      - name: Build serving image (tagged with the commit ID)
+        run: docker build -f Dockerfile.serve -t churn-serve:${{ github.sha }} .
+
+      - name: Smoke test the container
+        run: |
+          docker run -d --name api -p 8000:8000 -v "$PWD/models:/app/models" churn-serve:${{ github.sha }}
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && break
+            sleep 1
+          done
+          curl -sf -X POST http://localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"tenure_months":3,"monthly_charges":95,"support_calls":4,"late_payments":2,"contract_type":"month-to-month","payment_method":"cash"}'
+          docker logs api
