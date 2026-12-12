@@ -1,8 +1,0 @@
-pandas
-scikit-learn
-joblib
-pyyaml
-mlflow
-
-[dev]
-pytest
