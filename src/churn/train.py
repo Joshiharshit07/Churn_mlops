@@ -26,7 +26,7 @@ def file_hash(path: str) -> str:
 
 
 def main(config_path: str) -> dict:
-    cfg = yaml.safe_load(open(config_path))
+    cfg = yaml.safe_load(Path(config_path).read_text())
     fcfg, mcfg = cfg["features"], cfg["model"]
 
     mlflow.set_tracking_uri(cfg["mlflow"]["tracking_uri"])
@@ -75,7 +75,7 @@ def main(config_path: str) -> dict:
         # 5. Local copy used by predict.py
         Path(cfg["artifacts"]["model_path"]).parent.mkdir(parents=True, exist_ok=True)
         joblib.dump({"pipeline": pipeline, "feature_cols": feature_cols}, cfg["artifacts"]["model_path"])
-        json.dump(metrics, open(cfg["artifacts"]["metrics_path"], "w"), indent=2)
+        Path(cfg["artifacts"]["metrics_path"]).write_text(json.dumps(metrics, indent=2))
 
     print(json.dumps(metrics, indent=2))
     return metrics
