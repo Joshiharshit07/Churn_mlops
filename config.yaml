@@ -17,9 +17,9 @@ features:
 model:
   type: gradient_boosting
   params:
-    n_estimators: 160
+    n_estimators: 3
     learning_rate: 0.08
-    max_depth: 3
+    max_depth: 1
     random_state: 42
   test_size: 0.2
 
